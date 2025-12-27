@@ -1,0 +1,58 @@
+services:
+  web:
+    image: webdevops/php-apache:5.6
+    container_name: cmsms_php56
+    environment:
+      - PHP_MEMORY_LIMIT=512M
+      - PHP_UPLOAD_MAX_FILESIZE=20M
+      - PHP_POST_MAX_SIZE=24M
+      - PHP_MAX_EXECUTION_TIME=300
+    working_dir: /app
+    volumes:
+      - ./cmsms:/app
+    expose:
+      - "80"          # dùng internal port cho Varnish backend
+    ports:
+      - "8081:80"     # origin (chỉ để bạn quản trị)
+    depends_on:
+      - db
+
+  varnish:
+    image: varnish:stable    # <— thay vì 6.7
+    container_name: cmsms_varnish
+    ports:
+      - "10151:6081"
+    volumes:
+      - ./default.vcl:/etc/varnish/default.vcl
+    command: ["varnishd","-F","-f","/etc/varnish/default.vcl","-s","malloc,256m"]
+    depends_on:
+      - web
+
+  db:
+    image: mysql:5.6
+    container_name: cmsms_mysql56
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: cmsms
+      MYSQL_USER: cmsms
+      MYSQL_PASSWORD: cmsmspass
+    volumes:
+      - db_data:/var/lib/mysql
+    ports:
+      - "3307:3306"
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: cmsms_phpmyadmin
+    environment:
+      PMA_HOST: db
+      PMA_USER: root
+      PMA_PASSWORD: rootpass
+    ports:
+      - "8082:80"
+    depends_on:
+      - db
+
+volumes:
+  db_data:
